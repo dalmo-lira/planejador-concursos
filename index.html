@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Planejador de Concursos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: instrumento de trabalho, direto, sem enfeite.
+   IDEA: um painel de instrumento de precisão que mede a distância até a prova, para qualquer concurso.
+   PICTURE: régua horizontal de dias até a prova com ponteiro laranja no hoje; abaixo, o plano do dia.
+   COLOUR and TYPE: alumínio #e9eaec, preto, ponteiro laranja #ff4f00; noite #141517. Geist.
+   LAYOUT: régua no topo, abas, conteúdo em uma coluna larga com cartões de bloco. */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#f7f7f8,#1d1f22);--ink:light-dark(#0d0d0e,#ececee);--mut:light-dark(#5d6067,#9a9ea6);--line:light-dark(#cfd1d5,#2e3136);--acc:#ff4f00;--ok:light-dark(#1f7a4a,#5fd39a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0;font-weight:600;text-wrap:balance}
+h2{font-size:22px;margin:28px 0 12px;font-weight:600}h3{font-size:17px;margin:0 0 6px;font-weight:600}
+.sub{color:var(--mut);font-size:14px;margin-top:6px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:flex-end}
+.read{text-align:right}.read b{font-size:clamp(40px,7vw,72px);line-height:1;font-weight:500;color:var(--acc);font-variant-numeric:tabular-nums}
+.read span{display:block;color:var(--mut);font-size:14px}
+.scale{position:relative;height:56px;margin:22px 0 6px;border-bottom:2px solid var(--ink)}
+.scale i{position:absolute;bottom:0;width:1px;background:var(--ink);opacity:.45}
+.scale .pt{position:absolute;bottom:-2px;width:3px;height:56px;background:var(--acc);border-radius:2px}
+.scale .pt:after{content:"";position:absolute;left:-6px;top:-8px;border:7.5px solid transparent;border-top-color:var(--acc)}
+.slab{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+nav{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-top:22px}
+nav a{flex:none;padding:12px 16px;color:var(--mut);text-decoration:none;font-weight:500;border-bottom:3px solid transparent;min-height:44px}
+nav a.on{color:var(--ink);border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.blk .k{font-size:13px;color:var(--mut);display:flex;justify-content:space-between;gap:8px}
+.blk .t{font-weight:600;margin:6px 0 2px}.blk .d{font-size:14px;color:var(--mut)}
+.blk.rev{border-left:4px solid var(--ink)}.blk.est{border-left:4px solid var(--acc)}.blk.sim{border-left:4px dashed var(--mut)}
+.ri{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+button,.btn{font:inherit;font-weight:500;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.g{background:transparent;color:var(--ink)}button.s{min-height:36px;padding:4px 12px;font-size:14px}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{font:inherit;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+input[type=file]{padding:6px}
+label{display:block;font-size:14px;color:var(--mut);margin-bottom:12px}label input,label select{margin-top:4px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi div b{display:block;font-size:clamp(26px,4vw,36px);font-weight:500;font-variant-numeric:tabular-nums}.kpi div span{font-size:13px;color:var(--mut)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}th{font-size:13px;color:var(--mut);font-weight:500}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td input.num{width:76px;text-align:right}
+.day{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.day .dt{font-weight:600;white-space:nowrap}.day .dt small{display:block;color:var(--mut);font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card)}
+.chip.est{border-color:var(--acc)}.chip.rev{border-color:var(--ink)}.chip.sim{border-style:dashed}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+summary{padding:14px 16px;cursor:pointer;display:grid;grid-template-columns:1fr 120px;gap:12px;align-items:center}
+.tp{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;padding:8px 16px;border-top:1px solid var(--line);font-size:15px}
+.tp input{width:20px;height:20px}.st{font-size:12px;color:var(--mut);white-space:nowrap}
+.warn{border-left:4px solid var(--acc);padding:10px 14px;background:var(--card);border-radius:8px;margin:12px 0;font-size:15px}
+.modal{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal.on{display:flex}.modal .card{width:min(460px,100%);max-height:90vh;overflow:auto}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:0 12px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.steps .card b.n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;font-size:14px;margin-right:8px}
+.msg{font-size:14px;margin:8px 0 0;min-height:1.4em}
+.empty{color:var(--mut);padding:20px 0}
+.sync{font-size:13px;color:var(--mut)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){.day{grid-template-columns:1fr}.read{text-align:left}summary{grid-template-columns:1fr}table{font-size:13px}.hide-s{display:none}}
+@media(prefers-reduced-motion:no-preference){.scale .pt{transition:left .6s ease}}
+</style>
+</head>
+<body>
+<div class="band">
+  <div class="head">
+    <div><h1 id="ttl">Planejador de Concursos</h1><div class="sub" id="subt">Carregando…</div><div id="psel"></div></div>
+    <div class="read"><b id="dias">–</b><span id="diasl">dias para a prova</span></div>
+  </div>
+  <div class="scale" id="scale"></div>
+  <div class="slab"><span id="s0"></span><span id="s1"></span></div>
+  <nav id="nav"></nav>
+  <main id="main"></main>
+  <p class="sub" style="margin-top:32px">Disciplinas, questões e pesos vêm do edital e da planilha que você carregou: confira com o edital oficial. <span class="sync" id="sync"></span></p>
+</div>
+<div class="modal" id="modal"><div class="card" id="mbox"></div></div>
+<script>
+{
+const XLSX_URL='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',PDF_URL='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',PDFW_URL='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const DOW=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const add=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diff=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+const T=()=>ymd(new Date());
+const fdt=s=>{const d=pd(s);return `${d.getDate()} ${MES[d.getMonth()]}`};
+const pct=(a,q)=>q?Math.round(a/q*100):null;
+const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)&&n>0?n:0};
+const nrm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const same=(a,b)=>{a=nrm(a);b=nrm(b);return !!a&&!!b&&(a===b||(a.length>3&&b.length>3&&(a.includes(b)||b.includes(a))))};
+const isDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'');
+const KEY='planejador-concursos';
+const defCfg=()=>({concurso:'',banca:'',cargo:'',prova:add(T(),90),criado:T(),horas:[8,8,8,8,8,8,8],bloco:90,meta:70,revs:[1,7,30],dom:true,fimSim:5,fimRev:7});
+const normPlan=p=>({cfg:Object.assign(defCfg(),p.cfg||{}),d:Array.isArray(p.d)?p.d:[],tp:p.tp&&typeof p.tp==='object'?p.tp:{},log:Array.isArray(p.log)?p.log:[]});
+const normS=o=>{const pl={};if(o&&typeof o==='object')for(const[k,v]of Object.entries(o.planos||{}))if(v&&typeof v==='object')pl[k]=normPlan(v);return{v:2,atual:pl[o&&o.atual]?o.atual:Object.keys(pl)[0]||null,planos:pl}};
+let S=normS(null),dbDoc=null,saving=Promise.resolve(),tmr=null,showAll=false,CAP={};
+const D={concurso:'',banca:'',prova:'',cargo:'',alvo:'',ed:null,xl:null,edMsg:'',xlMsg:'',rev:null,busy:false};
+try{const l=localStorage.getItem(KEY);if(l)S=normS(JSON.parse(l))}catch(e){}
+const P=()=>S.planos[S.atual]||null;
+const discs=()=>P().d;
+const tid=(d,i)=>d.id+'.'+i;
+const tname=id=>{const[a,b]=id.split('.');const d=discs().find(x=>x.id===a);return d?{d,t:d.t[+b]}:{d:{n:'?'},t:id}};
+const loaded={};const lib=src=>loaded[src]||(loaded[src]=new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{delete loaded[src];ko(new Error('Não carregou a biblioteca. Verifique a internet.'))};document.head.appendChild(s)}));
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+ if(!dbDoc)return;clearTimeout(tmr);tmr=setTimeout(()=>{const body={s:JSON.parse(JSON.stringify(S))};saving=saving.then(()=>dbDoc.set(body)).then(()=>setSync('Salvo na nuvem','ok')).catch(e=>setSync(e&&e.code==='quota_exceeded'?'Espaço cheio: baixe um backup e exclua concursos antigos':'Não salvou na nuvem; salvo neste navegador','bad'))},700)}
+function setSync(t,c){const el=document.getElementById('sync');el.textContent=t;el.className='sync '+(c||'')}
+function usedToday(){const t=T();return Math.floor(P().log.filter(l=>l.date===t).reduce((s,l)=>s+(l.k==='rev'?0.25:l.k==='rap'?0:1),0))}
+function plan(){
+ const C=P().cfg,R=C.revs.length?C.revs:[1,7,30],ds=discs(),tp=P().tp,t0=T(),end=add(C.prova,-1),pend={},alloc={},rev=[],score={};
+ ds.forEach(d=>{pend[d.id]=[];alloc[d.id]=0;score[d.id]=d.q*d.p;d.t.forEach((_,i)=>{const id=tid(d,i),s=tp[id];if(!s||!s.st)pend[d.id].push(id);else{alloc[d.id]++;if(s.nx)rev.push({id,nx:s.nx,stg:s.stg||0})}})});
+ const days=[],sal={};ds.forEach(d=>{const L=P().log.filter(l=>l.k==='sim'&&l.disc===d.id).length,dq=d.t.reduce((a,_,i)=>a+((tp[tid(d,i)]||{}).q||0),0),da=d.t.reduce((a,_,i)=>a+((tp[tid(d,i)]||{}).a||0),0);sal[d.id]={n:L,f:dq>=10&&da/dq*100<C.meta?1.5:1}});
+ const pickSim=prev=>{let best=null,bs=-1;for(const d of ds){let sc=score[d.id]*sal[d.id].f/(1+sal[d.id].n);if(d.id===prev)sc*=0.3;if(sc>bs){bs=sc;best=d}}sal[best.id].n++;return best.id};
+ for(let dt=t0;dt<=end;dt=add(dt,1)){
+  const mins=(+C.horas[pd(dt).getDay()]||0)*60,bl=+C.bloco||90;
+  let cap=Math.floor(mins/bl);const rap=mins-cap*bl>=30;
+  if(dt===t0)cap-=usedToday();cap=Math.max(0,cap);
+  const b=[],left=diff(dt,C.prova);
+  const due=rev.filter(r=>r.nx<=dt).sort((a,c)=>a.nx<c.nx?-1:1);
+  const rb=Math.min(Math.ceil(due.length/4),left<=C.fimRev?cap:Math.ceil(cap/2));
+  for(let i=0;i<rb;i++){const ch=due.slice(i*4,i*4+4);b.push({k:'rev',items:ch.map(r=>r.id)});ch.forEach(r=>{r.stg++;r.nx=r.stg>=R.length?'9999-12-31':add(dt,R[r.stg])})}
+  let free=cap-b.length;
+  if(left<=C.fimSim){while(free-->0)b.push({k:'sim'})}
+  else{const sun=C.dom&&pd(dt).getDay()===0&&free>=2;if(sun)free--;let prev=null;
+   while(free>0){let best=null,bs=-1;for(const d of ds){if(!pend[d.id].length)continue;let sc=score[d.id]/(1+alloc[d.id]);if(d.id===prev)sc*=0.3;if(sc>bs){bs=sc;best=d}}
+    if(!best)break;const id=pend[best.id].shift();alloc[best.id]++;b.push({k:'est',id});rev.push({id,nx:add(dt,R[0]),stg:0});prev=best.id;free--}
+   while(free-->0&&ds.length){const d=pickSim(prev);b.push({k:'sim',disc:d});prev=d}if(sun)b.push({k:'sim'})}
+  if(rap&&!(dt===t0&&P().log.some(l=>l.date===t0&&l.k==='rap')))b.push({k:'rap'});
+  days.push({dt,b})}
+ return{days,sobra:Object.values(pend).reduce((s,a)=>s+a.length,0)}}
+function blockHTML(x,live){const C=P().cfg;
+ if(x.k==='est'){const{d,t}=tname(x.id);return `<div class="card blk est"><div class="k"><span>Estudo · teoria + questões</span><span>${C.bloco} min</span></div><div class="t">${esc(t)}</div><div class="d">${esc(d.n)}</div>${live?`<div style="margin-top:12px"><button class="s" data-a="est" data-id="${esc(x.id)}">Registrar</button></div>`:''}</div>`}
+ if(x.k==='rev')return `<div class="card blk rev"><div class="k"><span>Revisão espaçada</span><span>${x.items.length} tópico${x.items.length>1?'s':''}</span></div>${x.items.map(id=>{const{d,t}=tname(id),s=P().tp[id]||{};return `<div class="ri"><span><b style="font-weight:500">${esc(t)}</b><br><span class="d">${esc(d.n)} · ${(s.stg||0)+1}ª revisão</span></span>${live?`<button class="s g" data-a="rev" data-id="${esc(id)}">Feito</button>`:''}</div>`}).join('')}</div>`;
+ if(x.k==='rap')return `<div class="card blk rev"><div class="k"><span>Revisão rápida</span><span>30 min</span></div><div class="t">Resumos, flashcards e lei seca do dia</div><div class="d">Releia o que estudou hoje antes de fechar o dia.</div>${live?`<div style="margin-top:12px"><button class="s g" data-a="rap">Registrar</button></div>`:''}</div>`;
+ const dn=x.disc?(discs().find(d=>d.id===x.disc)||{}).n:null,bc=C.banca?' '+C.banca:'';
+ return `<div class="card blk sim"><div class="k"><span>${dn?'Bateria de questões':'Questões mistas / simulado'}</span><span>${C.bloco} min</span></div><div class="t">${dn?esc(dn):'Simulado'+esc(bc)+' misto'}</div><div class="d">${dn?'Questões'+esc(bc)+' da disciplina, priorizando os tópicos com menor acerto.':'Questões de todas as disciplinas, cronometradas.'}</div>${live?`<div style="margin-top:12px"><button class="s" data-a="sim" data-d="${esc(x.disc||'')}">Registrar</button></div>`:''}</div>`}
+/* ---------- importação: planilha ---------- */
+const stripN=s=>s.replace(/^\s*(?:\d{1,2}(?:\.\d{1,2})*[.)\-–]?\s+|[•\-–]\s*)/,'').replace(/[\s.;,]+$/,'').trim();
+function numSplit(s){const re=/(?:^|\s)(\d{1,2})[.)]?\s+(?=[A-ZÀ-Ý])/g,cut=[];let m,want=1;while((m=re.exec(s))){if(+m[1]===want){cut.push(m.index);want++}}
+ if(cut.length<3)return[s];return cut.map((c,i)=>s.slice(c,cut[i+1]??s.length))}
+const splitT=s=>String(s).split(/\s*(?:\r?\n|;)\s*/).flatMap(numSplit).map(stripN).filter(x=>x.length>1);
+async function readXL(file){await lib(XLSX_URL);const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+ for(const sn of wb.SheetNames){const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false});
+  for(let h=0;h<Math.min(15,rows.length);h++){const H=rows[h].map(nrm),f=re=>H.findIndex(c=>re.test(c));
+   const di=f(/^(disciplina|materia|modulo|area de conhecimento)/),ti=f(/topico|assunto|conteudo|item|tema/);if(di<0||ti<0||di===ti)continue;
+   const ci=f(/^(cargo|especialidade|perfil|area)/),qi=f(/quest/),pi=f(/peso/),map={};let cg='',dn='',n=0;
+   for(const r of rows.slice(h+1)){const c=ci>=0?String(r[ci]).trim():'';if(c)cg=c;const d=String(r[di]).trim();if(d)dn=d;if(!dn)continue;
+    const L=map[cg]||(map[cg]=[]);let x=L.find(z=>z.n===dn);if(!x){x={n:dn,q:0,p:0,t:[]};L.push(x)}
+    const q=qi>=0?num(r[qi]):0,p=pi>=0?num(r[pi]):0;if(q)x.q=q;if(p)x.p=p;const t=String(r[ti]).trim();if(t){const ts=splitT(t);x.t.push(...ts);n+=ts.length}}
+   if(n)return{map,n,sheet:sn,temQ:qi>=0,temP:pi>=0}}}
+ throw new Error('Não achei as colunas "Disciplina" e "Tópico" em nenhuma aba. Use a planilha modelo.')}
+/* ---------- importação: edital (PDF + Claude) ---------- */
+async function readPDF(file,onp){await lib(PDF_URL);await lib(PDFW_URL);const L=window.pdfjsLib||window['pdfjs-dist/build/pdf'];L.GlobalWorkerOptions.workerSrc=PDFW_URL;
+ const pdf=await L.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise,pages=[];
+ for(let i=1;i<=pdf.numPages;i++){const tc=await(await pdf.getPage(i)).getTextContent();pages.push(tc.items.map(it=>it.str+(it.hasEOL?'\n':' ')).join('').replace(/[ \t]+/g,' '));onp(i,pdf.numPages)}return pages}
+function pick(pages,budget,comTopicos){const tot=pages.reduce((s,p)=>s+p.length,0);if(tot<=budget)return pages.map((p,i)=>`[p. ${i+1}]\n${p}`).join('\n');
+ const kw=comTopicos?/conte[uú]do program|conhecimentos|objetos? de avalia|quest[õo]es|peso/gi:/quest[õo]es|peso|prova objetiva|data|banca|cargo|pontua/gi;
+ const sc=pages.map((p,i)=>({i,s:i<2?1e9:(p.match(kw)||[]).length}));sc.sort((a,b)=>b.s-a.s);const keep=[];let n=0;
+ for(const x of sc){if(!x.s)break;if(n+pages[x.i].length>budget)continue;keep.push(x.i);n+=pages[x.i].length}
+ return keep.sort((a,b)=>a-b).map(i=>`[p. ${i+1}]\n${pages[i]}`).join('\n')}
+async function lerEdital(file){const smp=CAP.sample;if(!smp)return;D.busy=true;const msg=t=>{D.edMsg=t;const el=document.getElementById('edmsg');if(el){el.textContent=t;el.className='msg'}};
+ try{msg('Abrindo o PDF…');const pages=await readPDF(file,(i,n)=>msg(`Lendo o PDF: página ${i} de ${n}`));
+  if(pages.join('').trim().length<500)throw new Error('O PDF não tem texto (parece escaneado). Use a planilha.');
+  const top=!D.xl,txt=pick(pages,150000,top);
+  const ask=`Você extrai dados de editais de concursos públicos brasileiros. Leia o texto do edital abaixo (extraído de PDF; páginas marcadas como [p. N]) e devolva SOMENTE um JSON válido, sem texto antes ou depois, neste formato:
+{"concurso":"nome curto, ex.: TCE-GO 2026","banca":"banca organizadora","data_prova":"AAAA-MM-DD da prova objetiva ou null","cargos":[{"nome":"cargo/especialidade","disciplinas":[{"nome":"disciplina","questoes":número ou null,"peso":número ou null${top?',"topicos":["um item do conteúdo programático por string, curto"]':''}}]}]}
+Regras: use só a prova objetiva; repita em cada cargo as disciplinas comuns (conhecimentos básicos/gerais); não invente números, use null quando o edital não informar.${D.alvo?` Inclua apenas o(s) cargo(s) que correspondem a: "${D.alvo.replace(/"/g,"'")}".`:''}${top?' Nos tópicos, siga a numeração principal do edital (1, 2, 3…), agrupando subitens no item principal, com no máximo 15 tópicos por disciplina e até 14 palavras cada.':' Não liste tópicos.'}
+TEXTO DO EDITAL:
+${txt}`;
+  msg('Claude está lendo o edital… (pode levar 1 a 2 minutos)');
+  const r=await smp(ask,{modelTier:'complex',onText:({text})=>{if(text&&text.length>40)msg(`Claude está lendo o edital… ${text.length.toLocaleString('pt-BR')} caracteres recebidos`)}});
+  const m=(r.text||'').match(/\{[\s\S]*\}/);let j;try{j=JSON.parse(m?m[0]:'')}catch(e){throw new Error(r.truncated?'A resposta ficou longa demais. Informe seu cargo no campo acima e leia de novo.':'Não consegui entender a resposta. Tente de novo.')}
+  const cargos=(Array.isArray(j.cargos)?j.cargos:[]).map(c=>({nome:String(c&&c.nome||'Cargo').slice(0,120),disciplinas:(Array.isArray(c&&c.disciplinas)?c.disciplinas:[]).map(x=>({nome:String(x&&x.nome||'').slice(0,120),questoes:num(x&&x.questoes),peso:num(x&&x.peso),topicos:(Array.isArray(x&&x.topicos)?x.topicos:[]).map(t=>String(t).slice(0,200)).filter(Boolean)})).filter(x=>x.nome)})).filter(c=>c.disciplinas.length);
+  if(!cargos.length)throw new Error('Não encontrei a estrutura da prova no edital. Use a planilha com questões e pesos.');
+  D.ed={concurso:String(j.concurso||'').slice(0,80),banca:String(j.banca||'').slice(0,60),prova:isDate(j.data_prova)?j.data_prova:'',cargos};
+  if(!D.concurso)D.concurso=D.ed.concurso;if(!D.banca)D.banca=D.ed.banca;if(!D.prova)D.prova=D.ed.prova;
+  if(!D.cargo)D.cargo=(cargos.find(c=>same(c.nome,D.alvo))||cargos[0]).nome;
+  D.edMsg=`Edital lido: ${cargos.length} cargo${cargos.length>1?'s':''}${D.ed.prova?', prova em '+fdt(D.ed.prova)+' de '+D.ed.prova.slice(0,4):', data da prova não encontrada'}.`;build()}
+ catch(e){D.edMsg=(e&&e.code==='rate_limited')?'Muitas leituras seguidas. Aguarde um minuto e tente de novo.':(e&&e.code==='not_granted')?'Leitura pelo Claude não autorizada. Use a planilha.':'Erro: '+((e&&e.message)||e)}
+ D.busy=false;render()}
+function cargoOpts(){const o=[];(D.ed?D.ed.cargos.map(c=>c.nome):[]).concat(D.xl?Object.keys(D.xl.map).filter(Boolean):[]).forEach(n=>{if(!o.some(x=>same(x,n)))o.push(n)});return o}
+function build(){const xl=D.xl&&D.xl.map,edC=D.ed?(D.ed.cargos.find(c=>same(c.nome,D.cargo))||(D.ed.cargos.length===1?D.ed.cargos[0]:null)):null;let base=[];
+ if(xl){const ks=Object.keys(xl).filter(Boolean),k=ks.find(k=>same(k,D.cargo))||(ks.length===1&&!D.ed?ks[0]:null);base=(xl['']||[]).concat(k?xl[k]:[]).map(x=>({n:x.n,q:x.q,p:x.p,t:[...x.t]}))}
+ if(!base.length&&edC)base=edC.disciplinas.map(x=>({n:x.nome,q:x.questoes,p:x.peso,t:[...x.topicos]}));
+ if(edC)base.forEach(b=>{const m=edC.disciplinas.find(x=>same(x.nome,b.n));if(m){if(!b.q)b.q=m.questoes;if(!b.p)b.p=m.peso;if(!b.t.length)b.t=[...m.topicos]}});
+ D.rev=base.map(b=>({n:b.n,q:b.q||0,p:b.p||1,t:b.t,on:true}))}
+function gerar(){const err=document.getElementById('gerr'),on=(D.rev||[]).filter(x=>x.on&&x.n.trim());
+ if(!on.length){err.textContent='Carregue o edital ou a planilha e mantenha ao menos uma disciplina marcada.';return}
+ if(!isDate(D.prova)||D.prova<=T()){err.textContent='Informe uma data de prova futura.';return}
+ const old=P(),id='c'+Date.now().toString(36),cfg=Object.assign(defCfg(),old?{horas:old.cfg.horas,bloco:old.cfg.bloco,meta:old.cfg.meta,revs:old.cfg.revs,dom:old.cfg.dom,fimSim:old.cfg.fimSim,fimRev:old.cfg.fimRev}:{},{concurso:D.concurso.trim()||'Meu concurso',banca:D.banca.trim(),cargo:D.cargo.trim(),prova:D.prova,criado:T()});
+ S.planos[id]=normPlan({cfg,d:on.map((x,i)=>({id:'d'+i,n:x.n.trim(),q:x.q||1,p:x.p||1,t:x.t.length?x.t:['Conteúdo de '+x.n.trim()]}))});S.atual=id;
+ Object.assign(D,{concurso:'',banca:'',prova:'',cargo:'',alvo:'',ed:null,xl:null,edMsg:'',xlMsg:'',rev:null});save();location.hash='#hoje';render()}
+async function saveFile(name,data,el){const say=t=>{if(el)el.textContent=t};
+ if(CAP.dl){try{await CAP.dl.save({filename:name,data});say('Arquivo salvo.')}catch(e){say(e&&e.code==='declined'?'Download cancelado.':'Não foi possível baixar aqui.')}return}
+ if(window.claude){say('Download indisponível nesta visualização.');return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);say('Arquivo baixado.')}
+async function modeloXL(el){try{await lib(XLSX_URL);const ws=XLSX.utils.aoa_to_sheet([['Cargo','Disciplina','Tópico','Questões','Peso'],['','Língua Portuguesa','Interpretação de textos',10,1],['','Língua Portuguesa','Concordância verbal e nominal','',''],['','Língua Portuguesa','Pontuação','',''],['Analista','Direito Administrativo','Atos administrativos',8,2],['Analista','Direito Administrativo','Licitações (Lei 14.133/2021)','',''],['Técnico','Noções de Informática','Planilhas eletrônicas',5,1]]);ws['!cols']=[{wch:16},{wch:28},{wch:48},{wch:10},{wch:8}];
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Conteúdo');saveFile('modelo-conteudo-programatico.xlsx',new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'})),el)}catch(e){el.textContent=e.message}}
+/* ---------- telas ---------- */
+const views={
+ novo(){const hasAI=!!CAP.sample,co=cargoOpts();
+  let h=`<h2>Novo concurso</h2><p class="sub">Carregue o edital, a planilha do conteúdo programático, ou os dois. As regras do cronograma (prioridade por questões × peso, revisões espaçadas, simulados) se aplicam a qualquer concurso.</p><div class="steps">
+  <div class="card"><h3><b class="n">1</b>Edital (PDF)</h3>${hasAI?`<p class="sub">Claude lê o edital e encontra banca, data da prova, cargos, disciplinas, questões e pesos. Se não houver planilha, extrai também os tópicos.</p><label>Seu cargo (opcional, deixa a leitura mais rápida)<input data-f="alvo" value="${esc(D.alvo)}" placeholder="ex.: Analista de Controle Externo"></label><label>Arquivo do edital<input type="file" id="fed" accept=".pdf,application/pdf" ${D.busy?'disabled':''}></label>`:`<p class="sub">A leitura automática do edital funciona quando o app é aberto dentro do Claude. Aqui, carregue a planilha com as colunas Questões e Peso e preencha os dados no passo 3.</p>`}<p class="msg" id="edmsg">${esc(D.edMsg)}</p></div>
+  <div class="card"><h3><b class="n">2</b>Conteúdo programático (Excel)</h3><p class="sub">Colunas: <b>Cargo</b> (opcional), <b>Disciplina</b>, <b>Tópico</b>, <b>Questões</b>, <b>Peso</b>. Questões e peso só na primeira linha da disciplina. Uma célula com vários itens numerados (1, 2, 3…) é dividida em tópicos.</p><label>Planilha (.xlsx, .xls ou .csv)<input type="file" id="fxl" accept=".xlsx,.xls,.csv"></label><div class="row"><button class="g s" data-a="modelo">Baixar planilha modelo</button></div><p class="msg" id="xlmsg">${esc(D.xlMsg)}</p></div></div>
+  <h2><b class="n" style="display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;font-size:14px;margin-right:8px">3</b>Dados do concurso</h2><div class="card"><div class="two"><label>Concurso<input data-f="concurso" value="${esc(D.concurso)}" placeholder="ex.: SEFAZ-SC 2026"></label><label>Banca<input data-f="banca" value="${esc(D.banca)}" placeholder="ex.: FGV"></label><label>Data da prova<input type="date" data-f="prova" value="${esc(D.prova)}"></label>
+  <label>Cargo${co.length?`<select id="cargo">${co.map(c=>`<option ${same(c,D.cargo)?'selected':''}>${esc(c)}</option>`).join('')}</select>`:`<input data-f="cargo" value="${esc(D.cargo)}">`}</label></div>`;
+  if(D.rev&&D.rev.length){const sq=D.rev.filter(x=>x.on&&!x.q).length;
+   h+=`<h3 style="margin-top:8px">Disciplinas da prova</h3><p class="sub">Confira com o edital. A prioridade de cada disciplina é questões × peso.</p>${sq?`<div class="warn">${sq} disciplina${sq>1?'s':''} sem número de questões: vão contar como 1 questão até você corrigir.</div>`:''}
+   <div class="scroll"><table><tr><th></th><th>Disciplina</th><th class="n">Tópicos</th><th class="n">Questões</th><th class="n">Peso</th></tr>${D.rev.map((x,i)=>`<tr><td><input type="checkbox" style="width:20px;height:20px" data-r="on" data-i="${i}" ${x.on?'checked':''} aria-label="Incluir"></td><td>${esc(x.n)}</td><td class="n">${x.t.length}</td><td class="n"><input class="num" type="number" min="0" step="1" data-r="q" data-i="${i}" value="${x.q||''}" aria-label="Questões"></td><td class="n"><input class="num" type="number" min="0" step="0.5" data-r="p" data-i="${i}" value="${x.p}" aria-label="Peso"></td></tr>`).join('')}</table></div>`}
+  else h+=`<p class="empty">As disciplinas aparecem aqui depois que você carregar o edital ou a planilha.</p>`;
+  h+=`<p class="bad msg" id="gerr"></p><div class="row"><button data-a="gerar" ${D.rev&&D.rev.length?'':'disabled'}>Gerar cronograma</button>${P()?'<a href="#hoje" class="sub">Voltar ao concurso atual</a>':''}</div></div>`;
+  if(!P())h+=`<h2>Já tem um backup?</h2><div class="card">${bkHTML()}</div>`;return h},
+ hoje(){const p=plan(),t=T(),d=p.days[0],done=P().log.filter(l=>l.date===t);
+  let h=`<h2>Plano de hoje · ${DOW[pd(t).getDay()]}, ${fdt(t)}</h2>`;
+  if(diff(t,P().cfg.prova)<=0)h+=`<div class="warn">A data da prova já chegou. Ajuste a data em Ajustes ou comece um novo concurso.</div>`;
+  h+=d&&d.b.length?`<div class="grid">${d.b.map(x=>blockHTML(x,true)).join('')}</div>`:`<p class="empty">${done.length?'Blocos do dia concluídos. Bom trabalho.':'Nenhum bloco planejado para hoje. Ajuste as horas por dia em Ajustes.'}</p>`;
+  h+=`<h2>Registrado hoje</h2>`+(done.length?`<div class="scroll"><table><tr><th>Tipo</th><th>Assunto</th><th class="n">Min</th><th class="n">Questões</th><th class="n">Acerto</th><th></th></tr>${done.map(l=>{const nm=l.id?tname(l.id).t:(l.disc?(discs().find(x=>x.id===l.disc)||{n:'Mistas'}).n:'Mistas');return `<tr><td>${{est:'Estudo',rev:'Revisão',sim:'Questões',rap:'Revisão rápida'}[l.k]}</td><td>${esc(nm)}</td><td class="n">${l.min||0}</td><td class="n">${l.q||0}</td><td class="n">${l.q?pct(l.a,l.q)+'%':'–'}</td><td class="n"><button class="s g" data-a="undo" data-ts="${l.ts}">Desfazer</button></td></tr>`}).join('')}</table></div>`:`<p class="empty">Nada registrado ainda.</p>`);
+  return h+`<div class="row" style="margin-top:16px"><button class="g" data-a="avulso">Registro avulso</button></div>`},
+ cronograma(){const p=plan(),C=P().cfg,ds=showAll?p.days:p.days.slice(0,14);
+  let h=`<h2>Cronograma até a prova</h2><p class="sub">Recalculado a cada registro: tópicos concluídos saem da fila, revisões entram em ${C.revs.join(', ')} dias, e a ordem segue questões × peso.</p>`;
+  if(p.sobra)h+=`<div class="warn">${p.sobra} tópico${p.sobra>1?'s':''} não cabe${p.sobra>1?'m':''} antes da prova com as horas atuais. Aumente as horas em Ajustes ou aceite deixar os de menor peso.</div>`;
+  h+=ds.map(d=>`<div class="day"><div class="dt">${fdt(d.dt)}<small>${DOW[pd(d.dt).getDay()]} · faltam ${diff(d.dt,C.prova)}</small></div><div class="chips">${d.b.length?d.b.map(x=>x.k==='est'?`<span class="chip est">${esc(tname(x.id).d.n)}: ${esc(tname(x.id).t)}</span>`:x.k==='rev'?`<span class="chip rev">Revisão · ${x.items.length} tópico${x.items.length>1?'s':''}</span>`:x.k==='rap'?`<span class="chip rev">Revisão rápida 30 min</span>`:`<span class="chip sim">${x.disc?'Questões: '+esc((discs().find(d=>d.id===x.disc)||{}).n):'Simulado misto'}</span>`).join(''):'<span class="sub">Folga</span>'}</div></div>`).join('');
+  if(p.days.length>14)h+=`<div class="row" style="margin-top:16px"><button class="g" data-a="all">${showAll?'Mostrar 14 dias':'Mostrar todos os '+p.days.length+' dias'}</button></div>`;return h},
+ edital(){const t=T(),tp=P().tp;return `<h2>Edital verticalizado${P().cfg.cargo?' · '+esc(P().cfg.cargo):''}</h2><p class="sub">Marque um tópico como estudado para ele entrar no ciclo de revisões.</p>`+discs().map(d=>{const n=d.t.filter((_,i)=>tp[tid(d,i)]&&tp[tid(d,i)].st).length;return `<details><summary><span><b style="font-weight:600">${esc(d.n)}</b><br><span class="sub">${d.q} questões · peso ${d.p} · ${n}/${d.t.length} tópicos</span></span><span><div class="bar"><i style="width:${n/d.t.length*100}%"></i></div></span></summary>${d.t.map((x,i)=>{const id=tid(d,i),s=tp[id]||{};const st=!s.st?'não iniciado':!s.nx?'dominado':s.nx<=t?'revisão pendente':`${(s.stg||0)+1}ª revisão em ${fdt(s.nx)}`;return `<div class="tp"><input type="checkbox" aria-label="Estudado" data-a="tog" data-id="${id}" ${s.st?'checked':''}><span>${esc(x)}${s.q?` <span class="st">· ${pct(s.a,s.q)}% em ${s.q}q</span>`:''}</span><span class="st">${st}</span></div>`}).join('')}</details>`}).join('')},
+ painel(){const ds=discs(),L=P().log,tp=P().tp,t=T(),C=P().cfg;
+  const min=L.reduce((s,l)=>s+(+l.min||0),0),q=L.reduce((s,l)=>s+(+l.q||0),0),a=L.reduce((s,l)=>s+(+l.a||0),0);
+  let tw=0,dw=0;ds.forEach(d=>{const w=d.q*d.p;tw+=w;dw+=w*d.t.filter((_,i)=>tp[tid(d,i)]&&tp[tid(d,i)].st).length/d.t.length});
+  const rows=ds.map(d=>{const dl=L.filter(l=>(l.id&&l.id.split('.')[0]===d.id)||l.disc===d.id),dq=dl.reduce((s,l)=>s+(+l.q||0),0),da=dl.reduce((s,l)=>s+(+l.a||0),0),dm=dl.reduce((s,l)=>s+(+l.min||0),0),n=d.t.filter((_,i)=>tp[tid(d,i)]&&tp[tid(d,i)].st).length,p=pct(da,dq);
+   return{d,dq,p,h:`<tr><td>${esc(d.n)}<div class="bar" style="margin-top:6px"><i style="width:${n/d.t.length*100}%"></i></div></td><td class="n hide-s">${d.q}×${d.p}</td><td class="n">${n}/${d.t.length}</td><td class="n">${(dm/60).toFixed(1)}h</td><td class="n">${dq}</td><td class="n ${p===null?'':p>=C.meta?'ok':'bad'}">${p===null?'–':p+'%'}</td></tr>`}});
+  const weak=rows.filter(r=>r.dq>=10&&r.p<C.meta).sort((x,y)=>x.p-y.p),wk=[];for(let i=13;i>=0;i--){const dt=add(t,-i);wk.push({dt,m:L.filter(l=>l.date===dt).reduce((s,l)=>s+(+l.min||0),0)})}const mx=Math.max(60,...wk.map(w=>w.m));
+  return `<h2>Painel</h2><div class="kpi"><div class="card"><b>${tw?Math.round(dw/tw*100):0}%</b><span>do edital estudado (ponderado por questões × peso)</span></div><div class="card"><b>${(min/60).toFixed(1)}h</b><span>horas registradas</span></div><div class="card"><b>${q}</b><span>questões resolvidas</span></div><div class="card"><b class="${q&&pct(a,q)>=C.meta?'ok':q?'bad':''}">${q?pct(a,q)+'%':'–'}</b><span>acerto geral (meta ${C.meta}%)</span></div></div>
+  ${weak.length?`<div class="warn"><b>Pontos fracos:</b> ${weak.map(r=>esc(r.d.n)+' ('+r.p+'%)').join(', ')}. Use os blocos de questões nelas.</div>`:''}
+  <h2>Por disciplina</h2><div class="scroll"><table><tr><th>Disciplina</th><th class="n hide-s">Q × peso</th><th class="n">Tópicos</th><th class="n">Horas</th><th class="n">Questões</th><th class="n">Acerto</th></tr>${rows.map(r=>r.h).join('')}</table></div>
+  <h2>Últimos 14 dias</h2><div class="card">${wk.map(w=>`<div class="row" style="flex-wrap:nowrap;margin:4px 0"><span style="width:64px;flex:none;font-size:13px;color:var(--mut)">${fdt(w.dt)}</span><div class="bar" style="flex:1;height:14px"><i style="width:${w.m/mx*100}%"></i></div><span style="width:52px;flex:none;text-align:right;font-size:13px;font-variant-numeric:tabular-nums">${(w.m/60).toFixed(1)}h</span></div>`).join('')}</div>`},
+ ajustes(){if(!P())return `<h2>Backup</h2><div class="card">${bkHTML()}</div>`;const C=P().cfg;
+  return `<h2>Ajustes</h2><div class="card"><form id="cfg"><div class="two"><label>Concurso<input name="concurso" value="${esc(C.concurso)}"></label><label>Banca<input name="banca" value="${esc(C.banca)}"></label><label>Cargo<input name="cargo" value="${esc(C.cargo)}"></label><label>Data da prova<input type="date" name="prova" value="${esc(C.prova)}"></label><label>Duração do bloco (min)<input type="number" name="bloco" min="30" max="240" step="5" value="${C.bloco}"></label><label>Meta de acerto para avançar revisão (%)<input type="number" name="meta" min="50" max="100" value="${C.meta}"></label><label>Intervalos das revisões (dias)<input name="revs" value="${esc(C.revs.join(', '))}"></label><label>Só simulados nos últimos (dias)<input type="number" name="fimSim" min="0" max="30" value="${C.fimSim}"></label><label>Revisão pode ocupar o dia nos últimos (dias)<input type="number" name="fimRev" min="0" max="30" value="${C.fimRev}"></label></div>
+  <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="dom" ${C.dom?'checked':''} style="width:20px;height:20px;margin:0"> Simulado aos domingos</label>
+  <p class="sub" style="margin:4px 0 8px">Horas de estudo por dia</p><div class="row">${[1,2,3,4,5,6,0].map(i=>`<label style="width:84px">${DOW[i]}<input type="number" name="h${i}" min="0" max="16" step="0.5" value="${C.horas[i]}"></label>`).join('')}</div>
+  <p class="sub" style="margin:8px 0">Questões e peso por disciplina</p><div class="scroll"><table><tr><th>Disciplina</th><th class="n">Questões</th><th class="n">Peso</th></tr>${discs().map(d=>`<tr><td>${esc(d.n)}</td><td class="n"><input class="num" type="number" min="1" name="q_${d.id}" value="${d.q}"></td><td class="n"><input class="num" type="number" min="0.5" step="0.5" name="p_${d.id}" value="${d.p}"></td></tr>`).join('')}</table></div>
+  <div class="row" style="margin-top:12px"><button>Salvar ajustes</button></div></form></div>
+  <h2>Backup</h2><div class="card">${bkHTML()}</div>
+  <h2>Excluir concurso</h2><div class="card"><p class="sub" style="margin-top:0">Apaga este concurso e todo o histórico dele. Baixe um backup antes.</p><button class="g" data-a="del">Excluir ${esc(C.concurso)}</button></div>`}};
+function bkHTML(){return `<p class="sub" style="margin-top:0">Guarda todos os concursos e registros. Copie ou baixe para guardar; cole um backup e importe para restaurar ou levar a outro navegador.</p><textarea id="bk" rows="5">${esc(JSON.stringify(S))}</textarea><div class="row" style="margin-top:12px"><button class="g" data-a="copy">Copiar</button><button class="g" data-a="bkdl">Baixar .json</button><button class="g" data-a="imp">Importar</button><span id="bkm" class="sub"></span></div>`}
+function cur(){const h=location.hash.slice(1);if(!P())return h==='ajustes'?h:'novo';return views[h]?h:'hoje'}
+function render(){const v=cur(),p=P(),t=T();
+ const tabs=p?[['hoje','Hoje'],['cronograma','Cronograma'],['edital','Edital'],['painel','Painel'],['ajustes','Ajustes'],['novo','Novo concurso']]:[['novo','Novo concurso'],['ajustes','Backup']];
+ document.getElementById('nav').innerHTML=tabs.map(([k,n])=>`<a href="#${k}" class="${k===v?'on':''}">${n}</a>`).join('');
+ const ids=Object.keys(S.planos);document.getElementById('psel').innerHTML=ids.length>1?`<label style="margin:10px 0 0;max-width:320px">Concurso ativo<select id="atual">${ids.map(k=>`<option value="${k}" ${k===S.atual?'selected':''}>${esc(S.planos[k].cfg.concurso)}${S.planos[k].cfg.cargo?' · '+esc(S.planos[k].cfg.cargo):''}</option>`).join('')}</select></label>`:'';
+ const sc=document.getElementById('scale');
+ if(p){const C=p.cfg;document.getElementById('ttl').textContent=C.concurso+(C.cargo?' · '+C.cargo:'');
+  document.getElementById('subt').textContent=[C.banca,`prova em ${fdt(C.prova)} de ${C.prova.slice(0,4)}`,`${discs().length} disciplinas`].filter(Boolean).join(' · ');
+  const left=Math.max(0,diff(t,C.prova));document.getElementById('dias').textContent=left;document.getElementById('diasl').textContent=left===1?'dia para a prova':'dias para a prova';
+  const st=C.criado<t?C.criado:t,tot=Math.max(1,diff(st,C.prova));let h='';for(let i=0;i<=Math.min(tot,800);i++){const d=pd(add(st,i));h+=`<i style="left:${i/tot*100}%;height:${d.getDate()===1?40:d.getDay()===1?22:10}px"></i>`}
+  sc.innerHTML=h+`<span class="pt" style="left:calc(${Math.min(1,diff(st,t)/tot)*100}% - 1px)"></span>`;document.getElementById('s0').textContent='Início '+fdt(st);document.getElementById('s1').textContent='Prova '+fdt(C.prova)}
+ else{document.getElementById('ttl').textContent='Planejador de Concursos';document.getElementById('subt').textContent='Carregue o edital e o conteúdo programático para gerar seu cronograma.';document.getElementById('dias').textContent='–';sc.innerHTML='';document.getElementById('s0').textContent='';document.getElementById('s1').textContent=''}
+ document.getElementById('main').innerHTML=views[v]()}
+function modal(html){const m=document.getElementById('modal');document.getElementById('mbox').innerHTML=html;m.classList.add('on');const f=m.querySelector('input,select');if(f)f.focus()}
+function close(){document.getElementById('modal').classList.remove('on')}
+function form(k,id){const nm=id?tname(id):null,C=P().cfg;
+ const discSel=k!=='est'&&k!=='rev'?`<label>Disciplina<select name="disc"><option value="">Mistas</option>${discs().map(d=>`<option value="${d.id}">${esc(d.n)}</option>`).join('')}</select></label>`:'';
+ const topSel=k==='av'?`<label>Tópico (opcional)<select name="id"><option value="">—</option>${discs().map(d=>d.t.map((x,i)=>`<option value="${tid(d,i)}">${esc(d.n)}: ${esc(x)}</option>`).join('')).join('')}</select></label><label>Tipo<select name="k"><option value="sim">Questões</option><option value="est">Estudo</option><option value="rev">Revisão</option></select></label>`:'';
+ modal(`<form id="lf" data-k="${k}" data-id="${esc(id||'')}"><h2 style="margin-top:0">${{est:'Registrar estudo',rev:'Registrar revisão',sim:'Registrar questões',rap:'Registrar revisão rápida',av:'Registro avulso'}[k]}</h2>${nm?`<p class="sub" style="margin-top:-6px">${esc(nm.d.n)} · ${esc(nm.t)}</p>`:''}${topSel}${discSel}
+ <div class="two"><label>Minutos<input type="number" name="min" min="0" max="600" value="${k==='rev'?20:k==='rap'?30:C.bloco}"></label><label>Questões feitas<input type="number" name="q" min="0" max="500" value="0"></label><label>Acertos<input type="number" name="a" min="0" max="500" value="0"></label></div>
+ ${k==='est'?`<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="fim" checked style="width:20px;height:20px;margin:0"> Concluí o tópico (agenda revisões)</label>`:''}
+ <p class="bad" id="ferr" style="font-size:14px"></p><div class="row"><button>Salvar</button><button type="button" class="g" data-a="close">Cancelar</button></div></form>`)}
+function applyLog(k,id,min,q,a,fim,disc){const t=T(),C=P().cfg,R=C.revs;
+ P().log.push({ts:Date.now(),date:t,k,id:id||null,disc:disc||null,min,q,a});
+ if(id){const s=P().tp[id]||(P().tp[id]={});s.q=(s.q||0)+q;s.a=(s.a||0)+a;s.min=(s.min||0)+min;
+  if(k==='est'&&fim&&!s.st){s.st=t;s.stg=0;s.nx=add(t,R[0])}
+  if(k==='rev'&&s.st&&s.nx){const ok=!q||a/q*100>=C.meta;if(ok){s.stg=(s.stg||0)+1;s.nx=s.stg>=R.length?null:add(t,R[s.stg])}else s.nx=add(t,1)}}
+ save();render()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+ if(a==='est'||a==='rev')form(a,b.dataset.id);else if(a==='sim'){form('sim');const s=document.querySelector('#lf select[name=disc]');if(s&&b.dataset.d)s.value=b.dataset.d}else if(a==='rap')form('rap');else if(a==='avulso')form('av');else if(a==='close')close();
+ else if(a==='all'){showAll=!showAll;render()}
+ else if(a==='gerar')gerar();else if(a==='modelo')modeloXL(document.getElementById('xlmsg'));
+ else if(a==='undo'){const L=P().log,i=L.findIndex(l=>String(l.ts)===b.dataset.ts);if(i<0)return;const l=L[i];L.splice(i,1);
+  if(l.id&&P().tp[l.id]){const s=P().tp[l.id];s.q-=l.q||0;s.a-=l.a||0;s.min-=l.min||0;if(l.k==='est'&&s.st===l.date){delete s.st;delete s.nx;s.stg=0}}save();render()}
+ else if(a==='tog'){const id=b.dataset.id,s=P().tp[id]||(P().tp[id]={});if(b.checked){s.st=T();s.stg=0;s.nx=add(T(),P().cfg.revs[0])}else{delete s.st;delete s.nx;s.stg=0}save();render()}
+ else if(a==='copy'){const v=document.getElementById('bk').value;navigator.clipboard.writeText(v).then(()=>document.getElementById('bkm').textContent='Copiado.').catch(()=>{document.getElementById('bk').select();document.getElementById('bkm').textContent='Selecionado: use Ctrl+C.'})}
+ else if(a==='bkdl')saveFile(`backup-concursos-${T()}.json`,JSON.stringify(S),document.getElementById('bkm'));
+ else if(a==='imp'){try{const o=JSON.parse(document.getElementById('bk').value);if(!o||!o.planos)throw 0;S=normS(o);save();location.hash=P()?'#hoje':'#novo';render()}catch(err){document.getElementById('bkm').textContent='Backup inválido.'}}
+ else if(a==='del'){if(b.dataset.c){delete S.planos[S.atual];S.atual=Object.keys(S.planos)[0]||null;save();location.hash=P()?'#hoje':'#novo';render()}else{b.dataset.c='1';b.textContent='Confirmar: apagar este concurso';b.classList.remove('g')}}});
+document.addEventListener('input',e=>{const f=e.target.dataset.f;if(f)D[f]=e.target.value;const r=e.target.dataset.r;if(r&&r!=='on'&&D.rev)D.rev[+e.target.dataset.i][r]=num(e.target.value)});
+document.addEventListener('change',async e=>{const el=e.target;
+ if(el.dataset.r==='on'&&D.rev){D.rev[+el.dataset.i].on=el.checked;return}
+ if(el.id==='atual'){S.atual=el.value;save();location.hash='#hoje';render();return}
+ if(el.id==='cargo'){D.cargo=el.value;build();render();return}
+ if(el.id==='fed'&&el.files[0]){lerEdital(el.files[0]);return}
+ if(el.id==='fxl'&&el.files[0]){const m=document.getElementById('xlmsg');m.textContent='Lendo a planilha…';
+  try{D.xl=await readXL(el.files[0]);const ks=Object.keys(D.xl.map).filter(Boolean);if(!D.cargo&&ks.length)D.cargo=ks[0];
+   D.xlMsg=`Planilha lida (aba "${D.xl.sheet}"): ${D.xl.n} tópicos${ks.length?' em '+ks.length+' cargo'+(ks.length>1?'s':''):''}.${!D.xl.temQ&&!D.ed?' Sem coluna Questões: informe abaixo ou leia o edital.':''}`;build()}
+  catch(err){D.xlMsg='Erro: '+err.message}render()}});
+document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,fd=new FormData(f);
+ if(f.id==='cfg'){const C=P().cfg;['concurso','banca','cargo'].forEach(k=>C[k]=String(fd.get(k)||'').trim());if(!C.concurso)C.concurso='Meu concurso';if(isDate(fd.get('prova')))C.prova=fd.get('prova');
+  C.bloco=Math.max(30,+fd.get('bloco')||90);C.meta=Math.min(100,Math.max(50,+fd.get('meta')||70));C.horas=[0,1,2,3,4,5,6].map(i=>Math.max(0,+fd.get('h'+i)||0));
+  const rv=String(fd.get('revs')).split(/[^\d]+/).map(Number).filter(n=>n>0);if(rv.length)C.revs=rv;C.fimSim=Math.max(0,+fd.get('fimSim')||0);C.fimRev=Math.max(0,+fd.get('fimRev')||0);C.dom=fd.get('dom')==='on';
+  discs().forEach(d=>{d.q=num(fd.get('q_'+d.id))||d.q;d.p=num(fd.get('p_'+d.id))||d.p});save();location.hash='#hoje';render();return}
+ if(f.id==='lf'){let k=f.dataset.k,id=f.dataset.id;if(k==='av'){k=fd.get('k');id=fd.get('id')}
+  const min=Math.max(0,+fd.get('min')||0),q=Math.max(0,+fd.get('q')||0),a=Math.max(0,+fd.get('a')||0);
+  if(a>q){document.getElementById('ferr').textContent='Acertos não podem passar do número de questões.';return}
+  if(k==='rev'&&!id)k='sim';close();applyLog(k,id,min,q,a,fd.get('fim')==='on',fd.get('disc')||(id?id.split('.')[0]:null))}});
+addEventListener('hashchange',render);
+render();
+(async()=>{if(!window.claude||!claude.use){setSync('Salvo neste navegador. Use o backup para levar a outro aparelho.');return}setSync('Salvo neste navegador');
+ const use=n=>claude.use(n).catch(()=>null),[db,user,smp,dl]=await Promise.all([use('db'),use('user'),use('sample'),use('downloads')]);
+ CAP={sample:smp,dl};if(cur()==='novo')render();if(!db||!user)return;
+ let ref;try{const id=await user.id();if(!id)return;ref=db.doc('data/users/'+id+'/estado')}catch(e){return}
+ let done=false;const to=setTimeout(()=>{if(!done)setSync('Nuvem indisponível; salvo neste navegador','bad')},10000);
+ try{const snap=await ref.get();done=true;clearTimeout(to);dbDoc=ref;
+  const cnt=o=>Object.values(o.planos).reduce((s,p)=>s+p.log.length+Object.keys(p.tp).length,0)+Object.keys(o.planos).length;
+  if(snap.exists&&snap.data()&&snap.data().s){const r=normS(snap.data().s);if(cnt(r)>=cnt(S)){S=r;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}else save()}else save();
+  setSync('Salvo na nuvem','ok');render()}catch(e){done=true;clearTimeout(to);setSync('Nuvem indisponível; salvo neste navegador','bad')}})();
+}
+</script>
+</body>
+</html>
